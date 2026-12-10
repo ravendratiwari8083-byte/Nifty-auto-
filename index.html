@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nifty 50 और Sensex ऑटो-डेटा डेली सिग्नल</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen p-4">
+  <div class="max-w-4xl mx-auto space-y-4">
+    <header class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold text-white">Nifty 50 और Sensex ऑटो-डेटा सिग्नल</h1>
+        <p id="updated-at" class="text-xs text-slate-400 mt-0.5">लाइव डेटा लोड हो रहा है...</p>
+      </div>
+      <button id="btn-refresh" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-semibold text-white">
+        रिफ्रेश करें
+      </button>
+    </header>
+
+    <!-- Global + Market Bias -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span class="text-xs uppercase tracking-wider text-slate-400">ग्लोबल और बाज़ार का झुकाव</span>
+        <span id="bias-score" class="px-2.5 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200">स्कोर: --</span>
+      </div>
+      <h2 id="bias-title" class="text-2xl font-extrabold text-white">लोड हो रहा है...</h2>
+      <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-1 text-xs">
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+          <div class="text-slate-400">Nifty 50</div>
+          <div id="val-nifty" class="text-sm font-bold text-white mt-0.5">--</div>
+        </div>
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+          <div class="text-slate-400">Sensex</div>
+          <div id="val-sensex" class="text-sm font-bold text-white mt-0.5">--</div>
+        </div>
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+          <div class="text-slate-400">India VIX</div>
+          <div id="val-vix" class="text-sm font-bold text-white mt-0.5">--</div>
+        </div>
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+          <div class="text-slate-400">S&P 500</div>
+          <div id="val-sp500" class="text-sm font-bold text-white mt-0.5">--</div>
+        </div>
+        <div class="bg-slate-950 p-3 rounded-xl border border-slate-800">
+          <div class="text-slate-400">Nasdaq</div>
+          <div id="val-nasdaq" class="text-sm font-bold text-white mt-0.5">--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Two Cards: Nifty 50 & Sensex -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Nifty 50 Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold text-indigo-400">NIFTY 50 (9:15–9:20 AM)</span>
+          <span class="text-xs text-slate-400">लॉट: 65 Qty</span>
+        </div>
+        <h3 id="nifty-sig-title" class="text-2xl font-extrabold text-amber-300">लोड हो रहा है...</h3>
+        <div class="text-sm text-slate-300">सुझाई गई स्ट्राइक: <strong id="nifty-strike" class="text-white">--</strong></div>
+        <p id="nifty-sig-reason" class="text-xs text-slate-300 leading-relaxed">--</p>
+        <div id="nifty-candle" class="text-[11px] text-slate-400 bg-slate-950 p-3 rounded-xl border border-slate-800">
+          कैंडल डेटा प्रतीक्षारत...
+        </div>
+      </div>
+
+      <!-- Sensex Card -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-sm font-bold text-cyan-400">SENSEX (9:15–9:20 AM)</span>
+          <span class="text-xs text-slate-400">लॉट: 20 Qty</span>
+        </div>
+        <h3 id="sensex-sig-title" class="text-2xl font-extrabold text-amber-300">लोड हो रहा है...</h3>
+        <div class="text-sm text-slate-300">सुझाई गई स्ट्राइक: <strong id="sensex-strike" class="text-white">--</strong></div>
+        <p id="sensex-sig-reason" class="text-xs text-slate-300 leading-relaxed">--</p>
+        <div id="sensex-candle" class="text-[11px] text-slate-400 bg-slate-950 p-3 rounded-xl border border-slate-800">
+          कैंडल डेटा प्रतीक्षारत...
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    function applySignalColor(el, sigType) {
+      el.className = "text-2xl font-extrabold " + (
+        sigType === "CE" ? "text-emerald-400" :
+        sigType === "PE" ? "text-rose-400" : "text-amber-300"
+      );
+    }
+
+    async function loadLiveData() {
+      const btn = document.getElementById("btn-refresh");
+      btn.disabled = true;
+      btn.textContent = "लोड हो रहा है...";
+      try {
+        const res = await fetch("/api/live-data");
+        const d = await res.json();
+        document.getElementById("updated-at").textContent = "अपडेटेड: " + d.updated_at + " (हर 60 सेकंड में ऑटो-अपडेट)";
+        document.getElementById("bias-title").textContent = d.bias_label;
+        document.getElementById("bias-score").textContent = `स्कोर: ${d.score > 0 ? "+" : ""}${d.score}`;
+        document.getElementById("val-nifty").textContent = d.nifty_spot ? `${d.nifty_spot} (${d.nifty_pct}%)` : "--";
+        document.getElementById("val-sensex").textContent = d.sensex_spot ? `${d.sensex_spot} (${d.sensex_pct}%)` : "--";
+        document.getElementById("val-vix").textContent = d.vix ?? "--";
+        document.getElementById("val-sp500").textContent = d.sp500_pct != null ? `${d.sp500_pct}%` : "--";
+        document.getElementById("val-nasdaq").textContent = d.nasdaq_pct != null ? `${d.nasdaq_pct}%` : "--";
+
+        // Nifty 50
+        const nTitle = document.getElementById("nifty-sig-title");
+        nTitle.textContent = d.nifty.signal.title;
+        applySignalColor(nTitle, d.nifty.signal.signal);
+        document.getElementById("nifty-strike").textContent = d.nifty.signal.strike;
+        document.getElementById("nifty-sig-reason").textContent = d.nifty.signal.reason;
+        if (d.nifty.candle) {
+          const c = d.nifty.candle;
+          document.getElementById("nifty-candle").textContent =
+            `${c.date} (${c.time}) • O: ${c.open} | H: ${c.high} | L: ${c.low} | C: ${c.close} | VWAP: ${c.vwap}`;
+        }
+
+        // Sensex
+        const sTitle = document.getElementById("sensex-sig-title");
+        sTitle.textContent = d.sensex.signal.title;
+        applySignalColor(sTitle, d.sensex.signal.signal);
+        document.getElementById("sensex-strike").textContent = d.sensex.signal.strike;
+        document.getElementById("sensex-sig-reason").textContent = d.sensex.signal.reason;
+        if (d.sensex.candle) {
+          const c = d.sensex.candle;
+          document.getElementById("sensex-candle").textContent =
+            `${c.date} (${c.time}) • O: ${c.open} | H: ${c.high} | L: ${c.low} | C: ${c.close} | VWAP: ${c.vwap}`;
+        }
+      } catch (err) {
+        document.getElementById("updated-at").textContent = "डेटा लाने में समस्या आई, दोबारा रिफ्रेश करें।";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "रिफ्रेश करें";
+      }
+    }
+
+    document.getElementById("btn-refresh").addEventListener("click", loadLiveData);
+    loadLiveData();
+    setInterval(loadLiveData, 60000);
+  </script>
+</body>
+</html>
